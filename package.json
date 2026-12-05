@@ -1,0 +1,10 @@
+{
+  "name": "chaoxing-plus",
+  "version": "1.1.2",
+  "private": true,
+  "description": "Download original courseware from Chaoxing chapter pages",
+  "scripts": {
+    "check": "node --check chaoxing-plus.user.js",
+    "test": "node --check chaoxing-plus.user.js"
+  }
+}
