@@ -10,7 +10,7 @@ Maintain Chaoxing Plus, the standalone `chaoxing-plus` userscript.
 
 # Active Work
 
-- 2026-12-05: published and installed on Mac Chrome, OMEN and ROG. Tablet JS migration awaits its actual manager; phone explicitly skipped this round.
+- 2026-12-05: published and installed on Mac Chrome, OMEN and ROG. Tablet ChromeXt version is verified with the existing identity/settings preserved; phone explicitly skipped this round.
 
 # Build / Run / Test
 
