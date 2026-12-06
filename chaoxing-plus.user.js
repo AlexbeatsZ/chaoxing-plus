@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         超星课件原文件下载（章节适配版）
-// @namespace    local.chaoxing.courseware
-// @version      1.1.2
+// @name         Chaoxing Plus
+// @namespace    https://github.com/AlexbeatsZ/chaoxing-plus
+// @version      1.1.3
 // @description  下载当前章节的 PDF 课件。
 // @homepageURL  https://github.com/AlexbeatsZ/chaoxing-plus
 // @source       https://github.com/AlexbeatsZ/chaoxing-plus/blob/main/chaoxing-plus.user.js
