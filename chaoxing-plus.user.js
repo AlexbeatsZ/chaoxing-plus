@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Chaoxing Plus
 // @namespace    https://github.com/AlexbeatsZ/chaoxing-plus
-// @version      1.1.3
+// @version      1.1.4
 // @description  下载当前章节的 PDF 课件。
 // @homepageURL  https://github.com/AlexbeatsZ/chaoxing-plus
 // @source       https://github.com/AlexbeatsZ/chaoxing-plus/blob/main/chaoxing-plus.user.js
@@ -12,7 +12,7 @@
 // @match        https://*.chaoxing.com/*mycourse/teacherstudy*
 // @match        https://*.chaoxing.com/*screen/*
 // @match        https://*.chaoxing.com/ananas/modules/pdf/*
-// @grant        GM_download
+// @grant        GM_xmlhttpRequest
 // @connect      chaoxing.com
 // @connect      *.chaoxing.com
 // @connect      cldisk.com
@@ -85,9 +85,50 @@
         } catch { return null; }
     }
 
+    function requestPdf(file, request = GM_xmlhttpRequest) {
+        return new Promise((resolve, reject) => {
+            request({
+                method: 'GET', url: file.url, responseType: 'blob', timeout: 120000,
+                onload: async response => {
+                    try {
+                        if (response.status < 200 || response.status >= 300) {
+                            throw new Error('下载接口返回 HTTP ' + response.status);
+                        }
+                        const blob = new Blob([response.response], { type: 'application/pdf' });
+                        if (!(await blob.slice(0, 1024).text()).includes('%PDF-')) {
+                            throw new Error('服务器未返回 PDF，请刷新章节后重试。');
+                        }
+                        resolve(blob);
+                    } catch (error) { reject(error); }
+                },
+                onerror: () => reject(new Error('获取 PDF 失败，请重试。')),
+                ontimeout: () => reject(new Error('获取 PDF 超时，请重试。')),
+                onabort: () => reject(new Error('下载已取消。')),
+            });
+        });
+    }
+
+    function savePdf(blob, name) {
+        // A local Blob has no server filename/Content-Disposition to override this name.
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = name;
+        link.hidden = true;
+        document.body.appendChild(link);
+        try { link.click(); }
+        finally {
+            link.remove();
+            // Give the browser time to consume the Blob before releasing its bytes.
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+        }
+    }
+
     // Allow local checks with Node.js without a browser or dependencies.
     if (typeof document === 'undefined') {
-        if (typeof module !== 'undefined') module.exports = { cleanFilename, parseFileInfo, normalizeFile, normalizeAttachment };
+        if (typeof module !== 'undefined') module.exports = {
+            cleanFilename, parseFileInfo, normalizeFile, normalizeAttachment, requestPdf, savePdf,
+        };
         return;
     }
 
@@ -195,7 +236,7 @@
             download.textContent = entry.loading ? '正在读取…' : file ? '下载 PDF' : '重试';
             download.disabled = entry.loading;
             const open = document.createElement('a');
-            open.textContent = '打开 PDF';
+            open.textContent = '预览 PDF';
             if (file) open.href = file.url;
             else open.hidden = true;
             open.target = '_blank';
@@ -203,7 +244,7 @@
             const status = document.createElement('div');
             status.className = 'status';
             status.textContent = entry.error || '';
-            download.onclick = () => {
+            download.onclick = async () => {
                 const current = files.get(candidate.id);
                 if (!current || (current.source !== window && !activeFrames().has(current.source))) {
                     status.textContent = '章节已切换，请使用当前章节的文件。';
@@ -212,17 +253,14 @@
                 if (!current.file) { resolveEntry(current); return; }
                 const liveFile = current.file;
                 download.disabled = true;
-                status.textContent = '正在下载…';
-                const fail = () => {
-                    download.disabled = false;
-                    status.textContent = '直接下载未完成，可点击「打开 PDF」保存。';
-                };
+                status.textContent = '正在获取 PDF…';
                 try {
-                    GM_download({ url: liveFile.url, name: liveFile.name, saveAs: false, timeout: 120000,
-                        onload: () => { download.disabled = false; status.textContent = '下载完成'; },
-                        onerror: fail, ontimeout: fail,
-                    });
-                } catch { fail(); }
+                    const blob = await requestPdf(liveFile);
+                    savePdf(blob, liveFile.name);
+                    status.textContent = '已提交浏览器保存：' + liveFile.name;
+                } catch (error) {
+                    status.textContent = error.message || '下载失败，请重试。';
+                } finally { download.disabled = false; }
             };
             actions.append(download, open);
             row.append(title, meta, actions, status);
@@ -242,7 +280,8 @@
             const response = await fetch(endpoint.href, { credentials: 'include', cache: 'no-store', signal: controller.signal });
             if (!response.ok) throw new Error('课件接口返回 HTTP ' + response.status);
             const data = await response.json();
-            const file = normalizeFile({ ...data, id: entry.candidate.id, name: entry.candidate.name }, location.origin);
+            // The preview name is user-facing; status metadata may use a storage basename.
+            const file = normalizeFile({ ...data, id: entry.candidate.id, filename: entry.candidate.name }, location.origin);
             if (!file) throw new Error('暂未找到 PDF，请稍后重试。');
             if (files.get(entry.candidate.id) === entry) entry.file = file;
         } catch (error) {
