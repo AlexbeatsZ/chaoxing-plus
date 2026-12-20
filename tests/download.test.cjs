@@ -33,6 +33,17 @@ test('PDF URL restrictions reject non-HTTPS, credentials and unrelated hosts', (
     }
 });
 
+test('extensionless PDF endpoints remain eligible for byte-level validation', () => {
+    const extensionless = 'https://s3.cldisk.com/course/file/0123456789abcdef';
+    const file = normalizeFile({ filename: '第04讲 课件', pdf: extensionless }, extensionless);
+    assert.equal(file.name, '第04讲 课件.pdf');
+    assert.equal(file.url, extensionless);
+});
+
+test('an explicit non-PDF endpoint is still rejected', () => {
+    assert.equal(normalizeFile({ filename: '课件', pdf: 'https://s3.cldisk.com/course/file/lesson.pptx' }, url), null);
+});
+
 test('preview parsing preserves the courseware title without evaluating scripts', () => {
     const id = '0123456789abcdef0123456789abcdef';
     const info = parseFileInfo(`var fileinfo = {"objectId":"${id}","filename":"第2讲.pptx","suffix":"pptx"};`);

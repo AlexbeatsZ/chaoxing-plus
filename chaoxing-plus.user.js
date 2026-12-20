@@ -74,7 +74,12 @@
             const url = new URL(info.pdf, baseUrl);
             if (url.protocol !== 'https:' || url.username || url.password ||
                 !(domainIs(url.hostname, 'cldisk.com') || domainIs(url.hostname, 'chaoxing.com'))) return null;
-            if (!/\.pdf$/i.test(url.pathname)) return null;
+            // A valid PDF endpoint may be extensionless or served through a CDN
+            // rewrite. Reject an explicit non-PDF suffix, then verify the bytes
+            // after the request instead of relying on the URL spelling.
+            const pathName = url.pathname.toLowerCase();
+            const suffixMatch = pathName.match(/\.([a-z\d]+)$/);
+            if (suffixMatch && suffixMatch[1] !== 'pdf') return null;
             const name = cleanFilename(String(info.filename || info.name || '课件')
                 .replace(/\.(?:pdf|pptx?|docx?|xlsx?|txt|rtf|od[pts]|csv|zip|rar|7z)$/i, '')) + '.pdf';
             const pages = Number(info.pagenum);
